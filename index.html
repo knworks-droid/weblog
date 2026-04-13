@@ -664,12 +664,16 @@ function renderFolders() {
     const count = state.articles.filter(a => a.folderId === f.id).length;
     const active = state.activeFolderId === f.id ? 'active' : '';
     html += `
-      <div class="folder-item ${active}" onclick="selectFolder('${f.id}')">
+      <div class="folder-item ${active}"
+        onclick="selectFolder('${f.id}')"
+        ontouchstart="startLongPress('${f.id}', event)"
+        ontouchend="cancelLongPress()"
+        ontouchmove="cancelLongPress()"
+        oncontextmenu="event.preventDefault();openRenameFolder('${f.id}')">
         <span class="folder-icon">📁</span>
         <span class="folder-name">${escHtml(f.name)}</span>
         <span class="folder-count">${count}</span>
         <span class="folder-actions">
-          <button class="folder-act-btn" onclick="event.stopPropagation();openRenameFolder('${f.id}')" title="名前変更">✏️</button>
           <button class="folder-act-btn" onclick="event.stopPropagation();deleteFolder('${f.id}')" title="削除">🗑</button>
         </span>
       </div>`;
@@ -893,6 +897,20 @@ function manualSave() {
     const b = document.getElementById('saveBtn');
     if (b) { b.textContent = '保存'; b.className = 'save-btn'; }
   }, 2000);
+}
+
+// ===== LONG PRESS =====
+let longPressTimer = null;
+
+function startLongPress(folderId, e) {
+  longPressTimer = setTimeout(() => {
+    e.preventDefault();
+    openRenameFolder(folderId);
+  }, 600);
+}
+
+function cancelLongPress() {
+  clearTimeout(longPressTimer);
 }
 
 // ===== FOLDER CRUD =====
