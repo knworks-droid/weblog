@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blog Writer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=DM+Serif+Display&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F5F2ED;
+    --surface: #FFFFFF;
+    --surface2: #EDE9E2;
+    --border: #C8C0B4;
+    --text: #1A1714;
+    --text2: #5C534A;
+    --text3: #8C8279;
+    --accent: #3D6B4F;
+    --accent2: #5A9470;
+    --accent-light: #E8F2EB;
+    --draft: #B8860B;
+    --draft-bg: #FFF8E7;
+    --done: #3D6B4F;
+    --done-bg: #E8F2EB;
+    --pub: #1A5C8F;
+    --pub-bg: #E6F0F8;
+    --danger: #B84040;
+    --sidebar-w: 240px;
+    --header-h: 56px;
+  }
+
+  html, body { height: 100%; font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); }
+
+  /* ===== LAYOUT ===== */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 18px 16px 14px;
+    border-bottom: 1.5px solid var(--border);
+  }
+  .sidebar-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    color: var(--text);
+    letter-spacing: 0.02em;
+  }
+  .sidebar-subtitle {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 2px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .folder-section { padding: 10px 0; flex: 1; overflow-y: auto; }
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 8px 16px 4px;
+  }
+
+  .folder-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text2);
+    gap: 8px;
+    border-radius: 0;
+    transition: background 0.12s;
+    position: relative;
+  }
+  .folder-item:hover { background: var(--surface2); color: var(--text); }
+  .folder-item.active { background: var(--accent-light); color: var(--accent); font-weight: 700; }
+  .folder-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    border-radius: 0 2px 2px 0;
+  }
+  .folder-icon { font-size: 15px; flex-shrink: 0; }
+  .folder-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .folder-count {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text3);
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 1px 7px;
+    min-width: 22px;
+    text-align: center;
+  }
+  .folder-item.active .folder-count { background: var(--accent); color: #fff; }
+
+  .folder-actions { display: none; gap: 4px; }
+  .folder-item:hover .folder-actions { display: flex; }
+  @media (max-width: 700px) {
+    .folder-actions { display: flex; }
+  }
+  .folder-act-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--text3); font-size: 13px; padding: 2px 4px;
+    border-radius: 4px;
+    transition: color 0.1s, background 0.1s;
+  }
+  .folder-act-btn:hover { color: var(--danger); background: #FEE; }
+
+  .add-folder-btn {
+    display: flex; align-items: center; gap: 8px;
+    margin: 6px 10px; padding: 8px 12px;
+    background: none; border: 1.5px dashed var(--border);
+    border-radius: 8px; cursor: pointer;
+    color: var(--text3); font-size: 13px; font-weight: 500;
+    font-family: inherit;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .add-folder-btn:hover { border-color: var(--accent2); color: var(--accent); }
+
+  /* ===== MAIN ===== */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ===== ARTICLE LIST ===== */
+  .list-pane {
+    width: 280px;
+    min-width: 280px;
+    background: var(--surface2);
+    border-right: 1.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .list-header {
+    padding: 14px 16px 10px;
+    border-bottom: 1.5px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .list-folder-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .new-article-btn {
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 7px;
+    padding: 6px 12px;
+    font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .new-article-btn:hover { background: var(--accent2); }
+
+  .article-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+  .article-card {
+    margin: 4px 8px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .article-card:hover { border-color: var(--border); }
+  .article-card.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .card-date { font-size: 11px; color: var(--text3); font-weight: 500; }
+  .card-chars { font-size: 11px; color: var(--text3); font-weight: 500; }
+
+  .status-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.04em;
+  }
+  .status-draft { background: var(--draft-bg); color: var(--draft); }
+  .status-done { background: var(--done-bg); color: var(--done); }
+  .status-pub { background: var(--pub-bg); color: var(--pub); }
+
+  .card-preview {
+    font-size: 12px;
+    color: var(--text3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
+    font-weight: 400;
+  }
+
+  .empty-list {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--text3);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .empty-list .icon { font-size: 36px; margin-bottom: 10px; }
+
+  /* ===== EDITOR ===== */
+  .editor-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .editor-toolbar {
+    display: flex;
+    align-items: center;
+    padding: 10px 20px;
+    border-bottom: 1.5px solid var(--border);
+    gap: 10px;
+    flex-wrap: wrap;
+    background: var(--surface);
+  }
+
+  .title-input {
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--text);
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: 'Noto Sans JP', sans-serif;
+    width: 100%;
+  }
+  .title-input::placeholder { color: var(--border); }
+
+  .toolbar-group { display: flex; align-items: center; gap: 4px; }
+  .toolbar-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+
+  .tb-btn {
+    background: none; border: 1.5px solid transparent;
+    border-radius: 6px; padding: 5px 9px;
+    font-size: 13px; font-weight: 700;
+    color: var(--text2); cursor: pointer;
+    font-family: inherit;
+    transition: background 0.1s, border-color 0.1s, color 0.1s;
+  }
+  .tb-btn:hover { background: var(--surface2); border-color: var(--border); color: var(--text); }
+
+  .status-select {
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 13px; font-weight: 700;
+    color: var(--text); background: var(--surface);
+    cursor: pointer; font-family: inherit;
+    outline: none;
+  }
+
+  .move-folder-select {
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 13px; font-weight: 500;
+    color: var(--text2); background: var(--surface);
+    cursor: pointer; font-family: inherit;
+    outline: none;
+    max-width: 130px;
+  }
+
+  .delete-article-btn {
+    background: none; border: 1.5px solid transparent;
+    border-radius: 6px; padding: 5px 9px;
+    font-size: 13px; color: var(--danger);
+    cursor: pointer; font-family: inherit; font-weight: 700;
+    margin-left: auto;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .delete-article-btn:hover { background: #FEE; border-color: var(--danger); }
+
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 16px 24px 0;
+  }
+
+  /* エディタ上部 */
+  .editor-top {
+    padding: 16px 18px 10px;
+    border-bottom: 1.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .editor-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* カードのステータスセレクト */
+  .card-status-select {
+    border: none;
+    border-radius: 20px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .card-status-select.status-draft { background: var(--draft-bg); color: var(--draft); }
+  .card-status-select.status-done  { background: var(--done-bg);  color: var(--done);  }
+  .card-status-select.status-pub   { background: var(--pub-bg);   color: var(--pub);   }
+  .char-count {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text3);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .editor-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .article-textarea {
+    flex: 1;
+    min-height: 300px;
+    border: none;
+    outline: none;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--text);
+    background: transparent;
+    resize: none;
+    line-height: 1.85;
+  }
+  .article-textarea::placeholder { color: var(--border); }
+
+  /* 画像エリア */
+  .images-area { display: flex; flex-wrap: wrap; gap: 12px; }
+  .img-thumb {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1.5px solid var(--border);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .img-thumb img { display: block; max-width: 200px; max-height: 160px; object-fit: cover; }
+  .img-remove {
+    position: absolute; top: 5px; right: 5px;
+    background: rgba(0,0,0,0.55); color: #fff;
+    border: none; border-radius: 50%;
+    width: 22px; height: 22px;
+    font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.1s;
+  }
+  .img-remove:hover { background: var(--danger); }
+
+  .image-drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    color: var(--text3);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .image-drop-zone:hover, .image-drop-zone.drag-over {
+    border-color: var(--accent2);
+    background: var(--accent-light);
+    color: var(--accent);
+  }
+  .image-drop-zone input { display: none; }
+
+  .save-btn {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text3);
+    background: none;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    white-space: nowrap;
+  }
+  .save-btn:hover { background: var(--surface2); color: var(--text); }
+  .save-btn.saved { border-color: var(--accent2); color: var(--accent); }
+
+  /* ===== NO SELECTION ===== */
+  .no-selection {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--text3);
+    background: var(--surface);
+  }
+  .no-selection .big-icon { font-size: 56px; }
+  .no-selection p { font-size: 15px; font-weight: 500; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border-radius: 14px;
+    padding: 28px 28px 22px;
+    min-width: 300px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+    transform: translateY(10px);
+    transition: transform 0.15s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal h3 { font-size: 17px; font-weight: 900; color: var(--text); margin-bottom: 14px; }
+  .modal input {
+    width: 100%; padding: 10px 14px;
+    border: 1.5px solid var(--border); border-radius: 8px;
+    font-size: 15px; font-weight: 500; font-family: inherit;
+    color: var(--text); outline: none;
+    transition: border-color 0.15s;
+  }
+  .modal input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; }
+  .modal-cancel {
+    background: var(--surface2); color: var(--text2);
+    border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 8px 18px; font-size: 14px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+  }
+  .modal-ok {
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px;
+    padding: 8px 18px; font-size: 14px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+    transition: background 0.15s;
+  }
+  .modal-ok:hover { background: var(--accent2); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ===== MOBILE ===== */
+  @media (max-width: 700px) {
+    .app { flex-direction: column; }
+
+    .sidebar, .list-pane, .editor-pane {
+      width: 100%; min-width: 0;
+      border-right: none;
+      border-bottom: 1.5px solid var(--border);
+    }
+
+    /* 画面遷移：activeなviewだけ表示 */
+    .sidebar { display: none; }
+    .list-pane { display: none; }
+    .editor-pane { display: none; }
+
+    .sidebar.mobile-active { display: flex; height: 100vh; flex-direction: column; }
+    .list-pane.mobile-active { display: flex; height: 100vh; flex-direction: column; }
+    .editor-pane.mobile-active { display: flex; height: 100vh; flex-direction: column; }
+
+    /* モバイルヘッダー（戻るボタン用） */
+    .mobile-nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1.5px solid var(--border);
+      flex-shrink: 0;
+    }
+    .mobile-back {
+      background: none; border: none;
+      font-size: 22px; cursor: pointer;
+      color: var(--accent); padding: 0 4px;
+      font-weight: 700;
+    }
+    .mobile-nav-title {
+      font-size: 16px; font-weight: 700; color: var(--text);
+      flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* サイドバーをフォルダ一覧画面として使う */
+    .sidebar { flex: 1; overflow-y: auto; }
+    .sidebar-header { padding: 16px; }
+    .sidebar-title { font-size: 26px; }
+
+    .list-pane .list-header { padding: 12px 14px; }
+
+    /* エディタ調整 */
+    .title-input { font-size: 18px; padding: 14px 16px 0; }
+    .editor-toolbar { padding: 8px 14px; gap: 8px; flex-wrap: wrap; }
+    .editor-body { padding: 10px 16px 80px; }
+    .article-textarea { font-size: 16px; min-height: 200px; }
+
+    .char-count { font-size: 13px; }
+    .char-count span { font-size: 15px; }
+
+    .delete-article-btn { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">Blog Writer</div>
+      <div class="sidebar-subtitle">記事管理</div>
+    </div>
+    <div class="folder-section" id="folderList"></div>
+    <button class="add-folder-btn" onclick="openAddFolder()">＋ フォルダを追加</button>
+  </aside>
+
+  <!-- ARTICLE LIST -->
+  <div class="list-pane">
+    <div class="list-header">
+      <span class="list-folder-name" id="currentFolderName">フォルダを選択</span>
+      <button class="new-article-btn" onclick="newArticle()" id="newArticleBtn" style="display:none">＋ 新規</button>
+    </div>
+    <div class="article-list" id="articleList">
+      <div class="empty-list">
+        <div class="icon">📁</div>
+        フォルダを選択してください
+      </div>
+    </div>
+  </div>
+
+  <!-- EDITOR -->
+  <div class="editor-pane" id="editorPane">
+    <div class="no-selection">
+      <div class="big-icon">✍️</div>
+      <p>記事を選択または新規作成</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3 id="modalTitle">フォルダ名</h3>
+    <input type="text" id="modalInput" placeholder="フォルダ名を入力">
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="modal-ok" id="modalOk" onclick="confirmModal()">追加</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== STATE =====
+let state = {
+  folders: [],       // [{id, name}]
+  articles: [],      // [{id, folderId, title, body, status, images, updatedAt}]
+  activeFolderId: null,
+  activeArticleId: null,
+};
+
+let modalMode = null; // 'addFolder' | 'renameFolder'
+let modalFolderId = null;
+let saveTimer = null;
+
+// ===== STORAGE =====
+function save() {
+  localStorage.setItem('blogwriter_v1', JSON.stringify(state));
+}
+function load() {
+  try {
+    const d = localStorage.getItem('blogwriter_v1');
+    if (d) state = JSON.parse(d);
+  } catch(e) {}
+  if (!state.folders) state.folders = [];
+  if (!state.articles) state.articles = [];
+  // デフォルトフォルダ
+  if (state.folders.length === 0) {
+    state.folders = [
+      {id: uid(), name: '農業'},
+      {id: uid(), name: '資格'},
+      {id: uid(), name: '日常'},
+    ];
+    save();
+  }
+}
+
+// ===== UTILS =====
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function countChars(text) {
+  return (text || '').replace(/[\s\n\r\t　]/g, '').length;
+}
+function formatDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+function formatDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mi = String(d.getMinutes()).padStart(2,'0');
+  return `${mm}/${dd} ${hh}:${mi}`;
+}
+function getStatusLabel(s) {
+  return {draft:'下書き', done:'完成', pub:'公開済み'}[s] || '下書き';
+}
+function getStatusClass(s) {
+  return {draft:'status-draft', done:'status-done', pub:'status-pub'}[s] || 'status-draft';
+}
+
+// ===== RENDER SIDEBAR =====
+function renderFolders() {
+  const el = document.getElementById('folderList');
+  if (state.folders.length === 0) {
+    el.innerHTML = '<div class="section-label">フォルダなし</div>';
+    return;
+  }
+  let html = '<div class="section-label">フォルダ</div>';
+  state.folders.forEach(f => {
+    const count = state.articles.filter(a => a.folderId === f.id).length;
+    const active = state.activeFolderId === f.id ? 'active' : '';
+    html += `
+      <div class="folder-item ${active}" onclick="selectFolder('${f.id}')">
+        <span class="folder-icon">📁</span>
+        <span class="folder-name">${escHtml(f.name)}</span>
+        <span class="folder-count">${count}</span>
+        <span class="folder-actions">
+          <button class="folder-act-btn" onclick="event.stopPropagation();openRenameFolder('${f.id}')" title="名前変更">✏️</button>
+          <button class="folder-act-btn" onclick="event.stopPropagation();deleteFolder('${f.id}')" title="削除">🗑</button>
+        </span>
+      </div>`;
+  });
+  el.innerHTML = html;
+}
+
+// ===== RENDER ARTICLE LIST =====
+function renderArticleList() {
+  const listEl = document.getElementById('articleList');
+  const nameEl = document.getElementById('currentFolderName');
+  const newBtn = document.getElementById('newArticleBtn');
+
+  if (!state.activeFolderId) {
+    nameEl.textContent = 'フォルダを選択';
+    newBtn.style.display = 'none';
+    listEl.innerHTML = '<div class="empty-list"><div class="icon">📁</div>フォルダを選択してください</div>';
+    return;
+  }
+
+  const folder = state.folders.find(f => f.id === state.activeFolderId);
+  nameEl.textContent = folder ? folder.name : '';
+  newBtn.style.display = '';
+
+  const arts = state.articles.filter(a => a.folderId === state.activeFolderId)
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+  if (arts.length === 0) {
+    listEl.innerHTML = '<div class="empty-list"><div class="icon">📝</div>記事がありません<br>「＋ 新規」で作成</div>';
+    return;
+  }
+
+  listEl.innerHTML = arts.map(a => {
+    const active = state.activeArticleId === a.id ? 'active' : '';
+    const preview = (a.body || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const chars = countChars(a.body);
+    return `
+      <div class="article-card ${active}" onclick="selectArticle('${a.id}')">
+        <div class="card-title">${escHtml(a.title || '無題')}</div>
+        <div class="card-preview">${escHtml(preview) || '本文なし'}</div>
+        <div class="card-meta">
+          <select class="card-status-select ${getStatusClass(a.status)}" onclick="event.stopPropagation()" onchange="onCardStatusChange('${a.id}', this)">
+            <option value="draft" ${a.status==='draft'?'selected':''}>下書き</option>
+            <option value="done" ${a.status==='done'?'selected':''}>完成</option>
+            <option value="pub" ${a.status==='pub'?'selected':''}>公開済み</option>
+          </select>
+          <span class="card-chars">${chars.toLocaleString()}字</span>
+          <span class="card-date">${formatDateTime(a.updatedAt)}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ===== RENDER EDITOR =====
+function renderEditor() {
+  const pane = document.getElementById('editorPane');
+
+  if (!state.activeArticleId) {
+    pane.innerHTML = `<div class="no-selection"><div class="big-icon">✍️</div><p>記事を選択または新規作成</p></div>`;
+    return;
+  }
+
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!art) return;
+
+  const folderOptions = state.folders.map(f =>
+    `<option value="${f.id}" ${f.id === art.folderId ? 'selected' : ''}>${escHtml(f.name)}</option>`
+  ).join('');
+
+  const chars = countChars(art.body);
+  const imgHtml = (art.images || []).map((img, i) =>
+    `<div class="img-thumb">
+      <img src="${img}" alt="image">
+      <button class="img-remove" onclick="removeImage(${i})" title="削除">×</button>
+    </div>`
+  ).join('');
+
+  pane.innerHTML = `
+    <div class="editor-top">
+      <input class="title-input" id="titleInput" value="${escAttr(art.title || '')}" placeholder="タイトルを入力…" oninput="onTitleChange(this.value)">
+      <div class="editor-top-actions">
+        <span class="char-count" id="charCount">${chars.toLocaleString()}字</span>
+        <button class="save-btn" id="saveBtn" onclick="manualSave()">保存</button>
+        <button class="delete-article-btn" onclick="deleteArticle()">🗑</button>
+      </div>
+    </div>
+    <div class="editor-body">
+      <textarea class="article-textarea" id="bodyTextarea" placeholder="本文を入力…" oninput="onBodyChange(this.value)">${escHtml(art.body || '')}</textarea>
+      <div class="images-area" id="imagesArea">${imgHtml}</div>
+      <div class="image-drop-zone" id="dropZone" onclick="document.getElementById('imgInput').click()">
+        <input type="file" id="imgInput" accept="image/*" multiple onchange="onImageSelect(this)">
+        📷 画像をクリックまたはドロップ
+      </div>
+    </div>
+  `;
+
+  // drag & drop
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drag-over');
+    handleImageFiles(e.dataTransfer.files);
+  });
+}
+
+// ===== ESCAPE =====
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return String(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ===== ACTIONS =====
+
+function onTitleChange(val) {
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!art) return;
+  art.title = val;
+  art.updatedAt = new Date().toISOString();
+  scheduleSave();
+}
+
+function onBodyChange(val) {
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!art) return;
+  art.body = val;
+  art.updatedAt = new Date().toISOString();
+  const chars = countChars(val);
+  const el = document.getElementById('charCount');
+  if (el) el.textContent = chars.toLocaleString() + '字';
+  scheduleSave();
+}
+
+function onCardStatusChange(articleId, selectEl) {
+  const art = state.articles.find(a => a.id === articleId);
+  if (!art) return;
+  art.status = selectEl.value;
+  art.updatedAt = new Date().toISOString();
+  save();
+  // セレクトの色クラスを更新
+  selectEl.className = 'card-status-select ' + getStatusClass(art.status);
+  renderFolders();
+}
+
+function onStatusChange(val) {
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!art) return;
+  art.status = val;
+  art.updatedAt = new Date().toISOString();
+  save();
+  renderFolders();
+  renderArticleList();
+}
+
+function moveArticleToFolder(folderId) {
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!art || art.folderId === folderId) return;
+  art.folderId = folderId;
+  art.updatedAt = new Date().toISOString();
+  save();
+  renderFolders();
+  renderArticleList();
+  renderEditor();
+}
+
+function deleteArticle() {
+  if (!state.activeArticleId) return;
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!confirm(`「${art?.title || '無題'}」を削除しますか？`)) return;
+  state.articles = state.articles.filter(a => a.id !== state.activeArticleId);
+  state.activeArticleId = null;
+  save();
+  renderFolders();
+  renderArticleList();
+  renderEditor();
+}
+
+function scheduleSave() {
+  // 未保存をボタンで示すだけ
+  const btn = document.getElementById('saveBtn');
+  if (btn) { btn.textContent = '● 未保存'; btn.className = 'save-btn'; }
+}
+
+function manualSave() {
+  save();
+  renderFolders();
+  renderArticleList();
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  const btn = document.getElementById('saveBtn');
+  if (btn) { btn.textContent = '保存済み ✓'; btn.className = 'save-btn saved'; }
+  const lbl = document.getElementById('updatedLabel');
+  if (lbl && art) lbl.textContent = formatDateTime(art.updatedAt);
+  setTimeout(() => {
+    const b = document.getElementById('saveBtn');
+    if (b) { b.textContent = '保存'; b.className = 'save-btn'; }
+  }, 2000);
+}
+
+// ===== FOLDER CRUD =====
+function openAddFolder() {
+  modalMode = 'addFolder';
+  modalFolderId = null;
+  document.getElementById('modalTitle').textContent = 'フォルダを追加';
+  document.getElementById('modalInput').value = '';
+  document.getElementById('modalOk').textContent = '追加';
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('modalInput').focus(), 100);
+}
+
+function openRenameFolder(id) {
+  modalMode = 'renameFolder';
+  modalFolderId = id;
+  const f = state.folders.find(f => f.id === id);
+  document.getElementById('modalTitle').textContent = 'フォルダ名を変更';
+  document.getElementById('modalInput').value = f ? f.name : '';
+  document.getElementById('modalOk').textContent = '変更';
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('modalInput').focus(), 100);
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function confirmModal() {
+  const val = document.getElementById('modalInput').value.trim();
+  if (!val) return;
+  if (modalMode === 'addFolder') {
+    state.folders.push({ id: uid(), name: val });
+  } else if (modalMode === 'renameFolder') {
+    const f = state.folders.find(f => f.id === modalFolderId);
+    if (f) f.name = val;
+  }
+  save();
+  closeModal();
+  renderFolders();
+  renderEditor(); // フォルダ名更新
+}
+
+function deleteFolder(id) {
+  const f = state.folders.find(f => f.id === id);
+  const count = state.articles.filter(a => a.folderId === id).length;
+  const msg = count > 0
+    ? `「${f?.name}」を削除しますか？\n中の記事 ${count} 件も削除されます。`
+    : `「${f?.name}」を削除しますか？`;
+  if (!confirm(msg)) return;
+  state.folders = state.folders.filter(f => f.id !== id);
+  state.articles = state.articles.filter(a => a.folderId !== id);
+  if (state.activeFolderId === id) {
+    state.activeFolderId = null;
+    state.activeArticleId = null;
+  }
+  save();
+  renderFolders();
+  renderArticleList();
+  renderEditor();
+}
+
+// ===== IMAGE =====
+function onImageSelect(input) {
+  handleImageFiles(input.files);
+  input.value = '';
+}
+
+function handleImageFiles(files) {
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!art) return;
+  if (!art.images) art.images = [];
+
+  Array.from(files).forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      resizeImage(e.target.result, 800, 600, 0.75, base64 => {
+        art.images.push(base64);
+        art.updatedAt = new Date().toISOString();
+        save();
+        refreshImagesArea(art);
+      });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function resizeImage(dataUrl, maxW, maxH, quality, cb) {
+  const img = new Image();
+  img.onload = () => {
+    let w = img.width, h = img.height;
+    if (w > maxW || h > maxH) {
+      const ratio = Math.min(maxW/w, maxH/h);
+      w = Math.round(w * ratio); h = Math.round(h * ratio);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    cb(canvas.toDataURL('image/jpeg', quality));
+  };
+  img.src = dataUrl;
+}
+
+function refreshImagesArea(art) {
+  const area = document.getElementById('imagesArea');
+  if (!area) return;
+  area.innerHTML = (art.images || []).map((img, i) =>
+    `<div class="img-thumb">
+      <img src="${img}" alt="image">
+      <button class="img-remove" onclick="removeImage(${i})" title="削除">×</button>
+    </div>`
+  ).join('');
+}
+
+function removeImage(idx) {
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (!art) return;
+  art.images.splice(idx, 1);
+  art.updatedAt = new Date().toISOString();
+  save();
+  refreshImagesArea(art);
+}
+
+// ===== MODAL KEYBOARD =====
+document.getElementById('modalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmModal();
+  if (e.key === 'Escape') closeModal();
+});
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+// ===== MOBILE NAV =====
+const isMobile = () => window.innerWidth <= 700;
+let mobileView = 'folders';
+
+function setMobileView(view) {
+  if (!isMobile()) return;
+  mobileView = view;
+  const sidebar = document.querySelector('.sidebar');
+  const listPane = document.querySelector('.list-pane');
+  const editorPane = document.getElementById('editorPane');
+  sidebar.classList.remove('mobile-active');
+  listPane.classList.remove('mobile-active');
+  editorPane.classList.remove('mobile-active');
+  if (view === 'folders') sidebar.classList.add('mobile-active');
+  if (view === 'list') listPane.classList.add('mobile-active');
+  if (view === 'editor') editorPane.classList.add('mobile-active');
+  renderMobileNav();
+}
+
+function renderMobileNav() {
+  if (!isMobile()) return;
+  document.querySelectorAll('.mobile-nav').forEach(e => e.remove());
+  if (mobileView === 'list') {
+    const nav = document.createElement('div');
+    nav.className = 'mobile-nav';
+    const folder = state.folders.find(f => f.id === state.activeFolderId);
+    nav.innerHTML = `
+      <button class="mobile-back" onclick="goMobileBack()">←</button>
+      <span class="mobile-nav-title">${escHtml(folder?.name || 'フォルダ')}</span>
+      <button class="new-article-btn" onclick="newArticle()">＋ 新規</button>
+    `;
+    document.querySelector('.list-pane').prepend(nav);
+    const lh = document.querySelector('.list-header');
+    if (lh) lh.style.display = 'none';
+  } else if (mobileView === 'editor') {
+    const art = state.articles.find(a => a.id === state.activeArticleId);
+    const nav = document.createElement('div');
+    nav.className = 'mobile-nav';
+    nav.innerHTML = `
+      <button class="mobile-back" onclick="goMobileBack()">←</button>
+      <span class="mobile-nav-title">${escHtml(art?.title || '無題')}</span>
+    `;
+    document.getElementById('editorPane').prepend(nav);
+  }
+}
+
+function goMobileBack() {
+  if (mobileView === 'editor') setMobileView('list');
+  else if (mobileView === 'list') setMobileView('folders');
+}
+
+// モバイル対応版selectFolder
+function selectFolder(id) {
+  state.activeFolderId = id;
+  state.activeArticleId = null;
+  renderFolders();
+  renderArticleList();
+  renderEditor();
+  if (isMobile()) setMobileView('list');
+}
+
+// モバイル対応版selectArticle
+function selectArticle(id) {
+  state.activeArticleId = id;
+  renderArticleList();
+  renderEditor();
+  if (isMobile()) setMobileView('editor');
+}
+
+// モバイル対応版newArticle
+function newArticle() {
+  if (!state.activeFolderId) return;
+  const art = {
+    id: uid(),
+    folderId: state.activeFolderId,
+    title: '',
+    body: '',
+    status: 'draft',
+    images: [],
+    updatedAt: new Date().toISOString(),
+  };
+  state.articles.unshift(art);
+  state.activeArticleId = art.id;
+  save();
+  renderFolders();
+  renderArticleList();
+  renderEditor();
+  if (isMobile()) setMobileView('editor');
+  setTimeout(() => document.getElementById('titleInput')?.focus(), 100);
+}
+
+// ===== INIT =====
+load();
+renderFolders();
+renderArticleList();
+renderEditor();
+if (isMobile()) setMobileView('folders');
+</script>
+</body>
+</html>
