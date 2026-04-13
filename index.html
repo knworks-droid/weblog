@@ -65,22 +65,22 @@
     text-transform: uppercase;
   }
 
-  .folder-section { padding: 10px 0; flex: 1; overflow-y: auto; }
+  .folder-section { padding: 4px 0; flex: 1; overflow-y: auto; }
   .section-label {
     font-size: 10px;
     font-weight: 700;
     color: var(--text3);
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    padding: 8px 16px 4px;
+    padding: 6px 16px 2px;
   }
 
   .folder-item {
     display: flex;
     align-items: center;
-    padding: 8px 16px;
+    padding: 10px 16px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
     color: var(--text2);
     gap: 8px;
@@ -126,15 +126,17 @@
   .folder-act-btn:hover { color: var(--danger); background: #FEE; }
 
   .add-folder-btn {
-    display: flex; align-items: center; gap: 8px;
-    margin: 6px 10px; padding: 8px 12px;
-    background: none; border: 1.5px dashed var(--border);
-    border-radius: 8px; cursor: pointer;
-    color: var(--text3); font-size: 13px; font-weight: 500;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin: 8px 12px 12px;
+    padding: 11px 12px;
+    background: var(--accent); color: #fff;
+    border: none;
+    border-radius: 10px; cursor: pointer;
+    font-size: 14px; font-weight: 700;
     font-family: inherit;
-    transition: border-color 0.15s, color 0.15s;
+    transition: background 0.15s;
   }
-  .add-folder-btn:hover { border-color: var(--accent2); color: var(--accent); }
+  .add-folder-btn:hover { background: var(--accent2); }
 
   /* ===== MAIN ===== */
   .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
@@ -383,44 +385,18 @@
   }
   .article-textarea::placeholder { color: var(--border); }
 
-  /* 画像エリア */
-  .images-area { display: flex; flex-wrap: wrap; gap: 12px; }
-  .img-thumb {
-    position: relative;
-    border-radius: 10px;
-    overflow: hidden;
+  .undo-btn {
+    background: none;
     border: 1.5px solid var(--border);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-  }
-  .img-thumb img { display: block; max-width: 200px; max-height: 160px; object-fit: cover; }
-  .img-remove {
-    position: absolute; top: 5px; right: 5px;
-    background: rgba(0,0,0,0.55); color: #fff;
-    border: none; border-radius: 50%;
-    width: 22px; height: 22px;
-    font-size: 13px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transition: background 0.1s;
-  }
-  .img-remove:hover { background: var(--danger); }
-
-  .image-drop-zone {
-    border: 2px dashed var(--border);
-    border-radius: 10px;
-    padding: 20px;
-    text-align: center;
-    color: var(--text3);
-    font-size: 13px;
-    font-weight: 500;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 16px;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
+    color: var(--text2);
+    transition: background 0.12s, border-color 0.12s;
+    line-height: 1;
   }
-  .image-drop-zone:hover, .image-drop-zone.drag-over {
-    border-color: var(--accent2);
-    background: var(--accent-light);
-    color: var(--accent);
-  }
-  .image-drop-zone input { display: none; }
+  .undo-btn:not(:disabled):hover { background: var(--surface2); border-color: var(--text3); }
 
   .save-btn {
     font-size: 12px;
@@ -623,6 +599,11 @@ let modalMode = null; // 'addFolder' | 'renameFolder'
 let modalFolderId = null;
 let saveTimer = null;
 
+// undo履歴
+let undoStack = [];   // 文字列の配列
+let undoPointer = -1;
+let undoPaused = false; // undo操作中はpushしない
+
 // ===== STORAGE =====
 function save() {
   localStorage.setItem('blogwriter_v1', JSON.stringify(state));
@@ -747,7 +728,7 @@ function renderEditor() {
   const pane = document.getElementById('editorPane');
 
   if (!state.activeArticleId) {
-    pane.innerHTML = `<div class="no-selection"><div class="big-icon">✍️</div><p>記事を選択または新規作成</p></div>`;
+    pane.innerHTML = `<div class="no-selection"><p>記事を選択または新規作成</p></div>`;
     return;
   }
 
@@ -759,40 +740,28 @@ function renderEditor() {
   ).join('');
 
   const chars = countChars(art.body);
-  const imgHtml = (art.images || []).map((img, i) =>
-    `<div class="img-thumb">
-      <img src="${img}" alt="image">
-      <button class="img-remove" onclick="removeImage(${i})" title="削除">×</button>
-    </div>`
-  ).join('');
+
+  // undo初期化
+  undoStack = [art.body || ''];
+  undoPointer = 0;
+  undoPaused = false;
 
   pane.innerHTML = `
     <div class="editor-top">
       <input class="title-input" id="titleInput" value="${escAttr(art.title || '')}" placeholder="タイトルを入力…" oninput="onTitleChange(this.value)">
       <div class="editor-top-actions">
         <span class="char-count" id="charCount">${chars.toLocaleString()}字</span>
+        <button class="undo-btn" id="undoBtn" onclick="undoBody()" title="元に戻す" disabled style="opacity:0.3">↩</button>
         <button class="save-btn" id="saveBtn" onclick="manualSave()">保存</button>
         <button class="delete-article-btn" onclick="deleteArticle()">🗑</button>
       </div>
     </div>
     <div class="editor-body">
       <textarea class="article-textarea" id="bodyTextarea" placeholder="本文を入力…" oninput="onBodyChange(this.value)">${escHtml(art.body || '')}</textarea>
-      <div class="images-area" id="imagesArea">${imgHtml}</div>
-      <div class="image-drop-zone" id="dropZone" onclick="document.getElementById('imgInput').click()">
-        <input type="file" id="imgInput" accept="image/*" multiple onchange="onImageSelect(this)">
-        📷 画像をクリックまたはドロップ
-      </div>
     </div>
   `;
 
-  // drag & drop
-  const dz = document.getElementById('dropZone');
-  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
-  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
-  dz.addEventListener('drop', e => {
-    e.preventDefault(); dz.classList.remove('drag-over');
-    handleImageFiles(e.dataTransfer.files);
-  });
+  // drag & dropイベント不要のため削除済み
 }
 
 // ===== ESCAPE =====
@@ -813,6 +782,42 @@ function onTitleChange(val) {
   scheduleSave();
 }
 
+function pushUndo(val) {
+  if (undoPaused) return;
+  // pointerより先の履歴は捨てる
+  undoStack = undoStack.slice(0, undoPointer + 1);
+  undoStack.push(val);
+  if (undoStack.length > 200) undoStack.shift();
+  undoPointer = undoStack.length - 1;
+  updateUndoBtn();
+}
+
+function undoBody() {
+  if (undoPointer <= 0) return;
+  undoPointer--;
+  undoPaused = true;
+  const val = undoStack[undoPointer];
+  const ta = document.getElementById('bodyTextarea');
+  if (ta) ta.value = val;
+  const art = state.articles.find(a => a.id === state.activeArticleId);
+  if (art) {
+    art.body = val;
+    art.updatedAt = new Date().toISOString();
+    const el = document.getElementById('charCount');
+    if (el) el.textContent = countChars(val).toLocaleString() + '字';
+    scheduleSave();
+  }
+  undoPaused = false;
+  updateUndoBtn();
+}
+
+function updateUndoBtn() {
+  const btn = document.getElementById('undoBtn');
+  if (!btn) return;
+  btn.disabled = undoPointer <= 0;
+  btn.style.opacity = undoPointer <= 0 ? '0.3' : '1';
+}
+
 function onBodyChange(val) {
   const art = state.articles.find(a => a.id === state.activeArticleId);
   if (!art) return;
@@ -821,6 +826,7 @@ function onBodyChange(val) {
   const chars = countChars(val);
   const el = document.getElementById('charCount');
   if (el) el.textContent = chars.toLocaleString() + '字';
+  pushUndo(val);
   scheduleSave();
 }
 
@@ -947,68 +953,6 @@ function deleteFolder(id) {
   renderFolders();
   renderArticleList();
   renderEditor();
-}
-
-// ===== IMAGE =====
-function onImageSelect(input) {
-  handleImageFiles(input.files);
-  input.value = '';
-}
-
-function handleImageFiles(files) {
-  const art = state.articles.find(a => a.id === state.activeArticleId);
-  if (!art) return;
-  if (!art.images) art.images = [];
-
-  Array.from(files).forEach(file => {
-    if (!file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = e => {
-      resizeImage(e.target.result, 800, 600, 0.75, base64 => {
-        art.images.push(base64);
-        art.updatedAt = new Date().toISOString();
-        save();
-        refreshImagesArea(art);
-      });
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function resizeImage(dataUrl, maxW, maxH, quality, cb) {
-  const img = new Image();
-  img.onload = () => {
-    let w = img.width, h = img.height;
-    if (w > maxW || h > maxH) {
-      const ratio = Math.min(maxW/w, maxH/h);
-      w = Math.round(w * ratio); h = Math.round(h * ratio);
-    }
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-    cb(canvas.toDataURL('image/jpeg', quality));
-  };
-  img.src = dataUrl;
-}
-
-function refreshImagesArea(art) {
-  const area = document.getElementById('imagesArea');
-  if (!area) return;
-  area.innerHTML = (art.images || []).map((img, i) =>
-    `<div class="img-thumb">
-      <img src="${img}" alt="image">
-      <button class="img-remove" onclick="removeImage(${i})" title="削除">×</button>
-    </div>`
-  ).join('');
-}
-
-function removeImage(idx) {
-  const art = state.articles.find(a => a.id === state.activeArticleId);
-  if (!art) return;
-  art.images.splice(idx, 1);
-  art.updatedAt = new Date().toISOString();
-  save();
-  refreshImagesArea(art);
 }
 
 // ===== MODAL KEYBOARD =====
